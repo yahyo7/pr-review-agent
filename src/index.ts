@@ -89,6 +89,8 @@ function printPRSummary(ctx: PRContext): void {
 }
 
 main().catch((err) => {
-  process.stderr.write(`\n[error] ${(err as Error).message}\n`);
+  const status = (err as { status?: number }).status;
+  const tag = status ? `error status=${status}` : "error";
+  process.stderr.write(`\n[${tag}] ${(err as Error).message}\n`);
   process.exit(1);
 });
