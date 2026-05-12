@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import "dotenv/config";
 import { Command } from "commander";
+import { analyze } from "./analyzer.js";
 import { fetchPR, getOctokit, parsePrUrl } from "./github.js";
 import type { Mode, PRContext } from "./types.js";
 
@@ -26,10 +27,22 @@ async function main() {
   const parsed = parsePrUrl(prUrl);
   process.stderr.write(`[main] target=${parsed.owner}/${parsed.repo}#${parsed.number} mode=${opts.mode}\n`);
 
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY is not set. Add it to your .env file.");
+  }
+
   const octokit = getOctokit();
   const ctx = await fetchPR(octokit, parsed);
-
   printPRSummary(ctx);
+
+  if (ctx.state === "closed" || ctx.merged) {
+    process.stderr.write(`[main] PR is ${ctx.merged ? "merged" : "closed"}; skipping analysis.\n`);
+    return;
+  }
+
+  const verdict = await analyze(ctx);
+  process.stdout.write("\nVerdict:\n");
+  process.stdout.write(JSON.stringify(verdict, null, 2) + "\n");
 }
 
 function printPRSummary(ctx: PRContext): void {
